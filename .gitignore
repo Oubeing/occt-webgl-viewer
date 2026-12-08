@@ -1,0 +1,41 @@
+# ---------------------------------------------------------------------------
+# Build output
+# ---------------------------------------------------------------------------
+# Toolchain + intermediate build trees produced by scripts/*.bat
+build/
+.toolchain/
+*.wasm.map
+occt-webgl-sample.data
+
+# ---------------------------------------------------------------------------
+# Packaging (PyInstaller)
+# ---------------------------------------------------------------------------
+packaging/build/
+packaging/dist/
+packaging/*.spec
+__pycache__/
+*.py[cod]
+
+# Locally built launcher binary; publish it as a GitHub Release asset instead
+# of committing it. `dist/` is the verified pre-built web bundle and IS tracked.
+/OCCT-WebGL-Viewer.exe
+
+# ---------------------------------------------------------------------------
+# Local overrides (never commit machine-specific paths or credentials)
+# ---------------------------------------------------------------------------
+scripts/env.local.bat
+*.local.bat
+.token
+.gh_token*
+
+# ---------------------------------------------------------------------------
+# Editors / OS
+# ---------------------------------------------------------------------------
+.vs/
+.vscode/
+.idea/
+*.user
+*.swp
+Thumbs.db
+.DS_Store
+desktop.ini

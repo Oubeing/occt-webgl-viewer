@@ -1,0 +1,5 @@
+blank_issues_enabled: false
+contact_links:
+  - name: 构建失败 / 环境配置
+    url: https://github.com/Oubeing/occt-webgl-viewer/blob/main/docs/BUILD_MANUAL.md
+    about: 先看构建手册和 README 的「踩坑清单」，90% 的环境问题都在那里。

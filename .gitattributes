@@ -1,0 +1,25 @@
+# Normalise line endings: LF in the repository, CRLF for Windows scripts.
+* text=auto eol=lf
+
+*.bat   text eol=crlf
+*.cmd   text eol=crlf
+*.sh    text eol=lf
+
+# Binary artefacts - never diff or merge them.
+*.wasm  binary
+*.exe   binary
+*.png   binary
+*.jpg   binary
+*.ico   binary
+*.brep  binary
+*.brp   binary
+*.stp   binary
+*.step  binary
+*.igs   binary
+*.iges  binary
+*.stl   binary
+*.glb   binary
+*.pyz   binary
+
+# Keep generated bundles out of language statistics.
+dist/** linguist-generated=true

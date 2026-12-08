@@ -1,0 +1,73 @@
+name: Bug report
+description: 报告一个可复现的问题（黑屏、加载失败、交互失效等）
+title: "[Bug] "
+labels: ["bug", "triage"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        感谢反馈。这个项目的问题多数与**构建参数**或 **OCCT 调用约定**有关，
+        所以下面几项信息比截图更关键。
+
+  - type: dropdown
+    id: distribution
+    attributes:
+      label: 运行方式
+      options:
+        - 预编译 exe（OCCT-WebGL-Viewer.exe）
+        - dist/ 目录 + 静态服务器
+        - 自己构建的 wasm
+    validations:
+      required: true
+
+  - type: input
+    id: browser
+    attributes:
+      label: 浏览器与版本
+      placeholder: Chrome 131 / Edge 131 / Firefox 133
+    validations:
+      required: true
+
+  - type: checkboxes
+    id: webgl
+    attributes:
+      label: WebGL 2.0
+      options:
+        - label: chrome://gpu 显示 WebGL2 为 Hardware accelerated 或 Software only
+          required: true
+
+  - type: input
+    id: model
+    attributes:
+      label: 出问题的模型
+      description: 格式、大小、是否含装配/颜色；能提供文件更好
+      placeholder: step, 12 MB, 含装配与颜色
+    validations:
+      required: false
+
+  - type: textarea
+    id: steps
+    attributes:
+      label: 复现步骤
+      placeholder: |
+        1. 打开页面
+        2. 加载 xx.step
+        3. 拖拽旋转
+    validations:
+      required: true
+
+  - type: textarea
+    id: expected
+    attributes:
+      label: 期望结果 / 实际结果
+    validations:
+      required: true
+
+  - type: textarea
+    id: console
+    attributes:
+      label: 控制台日志
+      description: 从 `Emscripten SDK 3.1.74` 开始的那段输出，以及任何红色错误
+      render: text
+    validations:
+      required: true

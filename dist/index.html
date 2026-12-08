@@ -1,0 +1,586 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>OCCT WebGL Viewer - Open CASCADE 7.9.0</title>
+<style>
+  :root {
+    --bg: #080c14;
+    --panel: #0e1420;
+    --panel-2: #151d2c;
+    --line: #202b3d;
+    --text: #eaf0f8;
+    --muted: #8595ab;
+    --accent: #5aa9ff;
+    --accent-dim: #18324f;
+    --ok: #3fb950;
+  }
+  * { box-sizing: border-box; }
+  html, body { height: 100%; }
+  body {
+    margin: 0;
+    display: flex;
+    flex-direction: column;
+    background: var(--bg);
+    color: var(--text);
+    font-family: "Segoe UI", "Microsoft YaHei", system-ui, -apple-system, sans-serif;
+    font-size: 13px;
+    overflow: hidden;
+    user-select: none;
+  }
+
+  /* ---- top bar ---- */
+  header {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 0 14px;
+    height: 50px;
+    background: linear-gradient(180deg, #121a28 0%, #0d131e 100%);
+    border-bottom: 1px solid var(--line);
+    box-shadow: 0 1px 12px rgba(0,0,0,.35);
+    flex: 0 0 auto;
+    z-index: 2;
+  }
+  .brand { display: flex; align-items: center; gap: 10px; min-width: 0; }
+  .logo {
+    width: 26px; height: 26px; flex: 0 0 auto;
+    border-radius: 7px;
+    background: linear-gradient(135deg, #2f83e0, #6fc2ff);
+    box-shadow: 0 0 14px rgba(90,169,255,.35);
+    display: grid; place-items: center;
+    color: #fff; font-size: 13px; font-weight: 700;
+  }
+  .brand b { font-size: 14px; letter-spacing: .2px; white-space: nowrap; }
+  .brand span { color: var(--muted); font-size: 11px; white-space: nowrap; }
+  .divider { width: 1px; height: 22px; background: var(--line); margin: 0 6px; }
+  .spacer { flex: 1 1 auto; }
+
+  button, .filebtn {
+    appearance: none;
+    display: inline-flex;
+    align-items: center;
+    gap: 7px;
+    height: 30px;
+    padding: 0 12px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--panel-2);
+    color: var(--text);
+    font-size: 12px;
+    font-family: inherit;
+    cursor: pointer;
+    transition: background .15s, border-color .15s, color .15s, box-shadow .15s;
+    white-space: nowrap;
+  }
+  button::before, .filebtn::before {
+    font-family: "Segoe UI Symbol", sans-serif;
+    font-size: 13px;
+    opacity: .85;
+  }
+  .filebtn::before   { content: "\21E7"; }
+  #btnFit::before    { content: "\26F6"; }
+  #btnClear::before  { content: "\232B"; }
+  #btnGround::before { content: "\25A4"; }
+  #btnWire::before   { content: "\25C7"; }
+  #btnConsole::before{ content: "\2630"; }
+  button:hover, .filebtn:hover {
+    background: #1b2536;
+    border-color: #31415a;
+    box-shadow: 0 2px 8px rgba(0,0,0,.25);
+  }
+  button:active { transform: translateY(1px); }
+  button.primary {
+    background: linear-gradient(180deg, #1d4b7a, #15395e);
+    border-color: #2d66a3;
+    color: #e6f2ff;
+  }
+  button.primary:hover { background: linear-gradient(180deg, #245b92, #1a4572); border-color: #4489cf; }
+  button[aria-pressed="true"] {
+    background: var(--accent-dim);
+    border-color: #3b7cc0;
+    color: #cfe6ff;
+  }
+  button:disabled { opacity: .45; cursor: not-allowed; }
+  .modelsel {
+    appearance: none;
+    height: 30px;
+    padding: 0 26px 0 11px;
+    border-radius: 7px;
+    border: 1px solid var(--line);
+    background: var(--panel-2) url("data:image/svg+xml;charset=utf-8,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%238595ab' stroke-width='1.5'/%3E%3C/svg%3E") no-repeat right 9px center;
+    color: var(--text);
+    font-family: inherit;
+    font-size: 12px;
+    cursor: pointer;
+  }
+  .modelsel:hover { border-color: #31415a; background-color: #1b2536; }
+  .modelsel option { background: var(--panel-2); color: var(--text); }
+
+  /* ---- 3D viewport ---- */
+  main {
+    position: relative;
+    flex: 1 1 auto;
+    min-height: 0;
+    background: #080c14;
+  }
+  #occViewerCanvas {
+    display: block;
+    width: 100%;
+    height: 100%;
+    outline: none;
+    touch-action: none;
+    cursor: grab;
+  }
+  #occViewerCanvas:active { cursor: grabbing; }
+  #hint {
+    position: absolute;
+    left: 16px;
+    top: 16px;
+    padding: 11px 15px 12px;
+    background: rgba(13, 20, 32, .82);
+    border: 1px solid rgba(90, 169, 255, .18);
+    border-radius: 9px;
+    box-shadow: 0 6px 24px rgba(0,0,0,.35);
+    backdrop-filter: blur(8px);
+    color: #a9bbd1;
+    font-size: 11px;
+    line-height: 1.85;
+    pointer-events: none;
+  }
+  #hint b {
+    display: block;
+    color: #dce9f8;
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    margin-bottom: 3px;
+  }
+  #hint kbd {
+    display: inline-block;
+    min-width: 16px;
+    padding: 0 4px;
+    border: 1px solid #33435c;
+    border-bottom-width: 2px;
+    border-radius: 4px;
+    background: #1a2434;
+    color: #cfe0f4;
+    font: 10px/16px "Cascadia Mono", Consolas, monospace;
+    text-align: center;
+  }
+  #dropzone {
+    position: absolute;
+    inset: 0;
+    display: none;
+    align-items: center;
+    justify-content: center;
+    background: rgba(90, 169, 255, .10);
+    border: 2px dashed var(--accent);
+    color: #d8ebff;
+    font-size: 16px;
+    font-weight: 600;
+    letter-spacing: .5px;
+    pointer-events: none;
+    z-index: 6;
+  }
+  #dropzone.active { display: flex; }
+
+  #overlay {
+    position: absolute;
+    inset: 0;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 16px;
+    background: radial-gradient(ellipse at 50% 40%, #142036 0%, #080c14 70%);
+    z-index: 5;
+    transition: opacity .4s;
+  }
+  #overlay.hidden { opacity: 0; pointer-events: none; }
+  .spinner {
+    width: 38px; height: 38px;
+    border: 3px solid #22304a;
+    border-top-color: var(--accent);
+    border-radius: 50%;
+    animation: spin 0.9s linear infinite;
+    box-shadow: 0 0 18px rgba(90,169,255,.2);
+  }
+  @keyframes spin { to { transform: rotate(360deg); } }
+  #overlay .msg { color: #9db0c8; letter-spacing: .3px; }
+  #overlay .err { color: #ff8b82; max-width: 560px; text-align: center; line-height: 1.7; }
+
+  /* ---- console ---- */
+  footer {
+    flex: 0 0 auto;
+    height: 122px;
+    display: flex;
+    flex-direction: column;
+    background: var(--panel);
+    border-top: 1px solid var(--line);
+    transition: height .18s ease;
+  }
+  footer.collapsed { height: 31px; }
+  .logbar {
+    display: flex;
+    align-items: center;
+    gap: 9px;
+    height: 31px;
+    padding: 0 14px;
+    border-bottom: 1px solid var(--line);
+    color: var(--muted);
+    font-size: 11px;
+    flex: 0 0 auto;
+    letter-spacing: .2px;
+  }
+  .logbar .dot { width: 7px; height: 7px; border-radius: 50%; background: #3d4757; }
+  .logbar .dot.ok { background: var(--ok); box-shadow: 0 0 7px rgba(63,185,80,.6); }
+  .logbar .dot.busy { background: #d29922; box-shadow: 0 0 7px rgba(210,153,34,.5); }
+  #output {
+    flex: 1 1 auto;
+    margin: 0;
+    padding: 7px 14px;
+    overflow: auto;
+    font-family: "Cascadia Mono", Consolas, "Courier New", monospace;
+    font-size: 11px;
+    line-height: 1.55;
+    color: #9fb0c3;
+    white-space: pre-wrap;
+    word-break: break-all;
+    user-select: text;
+  }
+  #output .warn { color: #d8a657; }
+  #output .err  { color: #ff8b82; }
+  #output .ok   { color: #56c96a; }
+  footer.collapsed #output { display: none; }
+</style>
+</head>
+<body>
+
+<header>
+  <div class="brand">
+    <div class="logo">C</div>
+    <b>OCCT WebGL Viewer</b>
+    <span>Open CASCADE 7.9.0 &middot; WebAssembly</span>
+  </div>
+  <div class="divider"></div>
+  <label class="filebtn primary" for="fileInput">打开三维模型</label>
+  <input type="file" id="fileInput" accept=".brep,.brp,.step,.stp,.iges,.igs,.stl,.obj,.gltf,.glb" style="display:none">
+  <select id="sampleSelect" class="modelsel" title="加载内置示例模型">
+    <option value="">示例模型…</option>
+    <option value="ball|models/Ball.brep">球体 · BREP</option>
+    <option value="screw|models/screw.step">螺丝 · STEP</option>
+    <option value="hammer|models/hammer.iges">锤子 · IGES</option>
+    <option value="shape|models/shape.stl">零件 · STL</option>
+    <option value="cube|models/cube.obj">立方体 · OBJ</option>
+    <option value="triangle|models/triangle.gltf">三角面 · glTF</option>
+  </select>
+  <button id="btnFit" type="button" title="快捷键 F">适配视图</button>
+  <button id="btnClear" type="button" title="快捷键 Backspace">清空</button>
+  <div class="spacer"></div>
+  <button id="btnGround" type="button" aria-pressed="false">地面</button>
+  <button id="btnWire" type="button" aria-pressed="false">线框</button>
+  <button id="btnConsole" type="button" aria-pressed="true">控制台</button>
+</header>
+
+<main id="viewArea">
+  <canvas id="occViewerCanvas" tabindex="-1" oncontextmenu="event.preventDefault()"></canvas>
+  <div id="hint"><b>操作指南</b>
+    <kbd>左键</kbd> 拖拽旋转 &nbsp; <kbd>中键</kbd> / <kbd>Shift</kbd>+左键 平移 &nbsp; <kbd>滚轮</kbd> 缩放<br>
+    <kbd>右键</kbd> 拖拽旋转 &nbsp; <kbd>F</kbd> 适配视图 &nbsp; <kbd>小键盘</kbd> 标准视角<br>
+    支持 BREP / STEP / IGES / STL / OBJ / glTF &nbsp; &middot; &nbsp; 可直接拖入模型文件</div>
+  <div id="dropzone">松开鼠标以加载三维模型</div>
+  <div id="overlay">
+    <div class="spinner"></div>
+    <div class="msg" id="overlayMsg">正在加载 WebAssembly 模块…</div>
+  </div>
+</main>
+
+<footer id="console">
+  <div class="logbar">
+    <div class="dot" id="statusDot"></div>
+    <span id="statusText">初始化中</span>
+    <div class="spacer"></div>
+    <span>OCCT 控制台输出</span>
+  </div>
+  <pre id="output"></pre>
+</footer>
+
+<script>
+// ---------------------------------------------------------------------------
+// Minimal DOM helpers used both by this page and by the post-JS glue.
+// ---------------------------------------------------------------------------
+(function () {
+  var MAX_LINES = 400;
+
+  window.OccConsole = {
+    log: function (text, kind) {
+      var out = document.getElementById('output');
+      if (!out) { console.log(text); return; }
+      var atBottom = (out.scrollTop + out.clientHeight >= out.scrollHeight - 8);
+      var lines = String(text).split('\n');
+      for (var i = 0; i < lines.length; ++i) {
+        if (lines[i].length === 0) { continue; }
+        var div = document.createElement('div');
+        if (kind) { div.className = kind; }
+        div.textContent = lines[i];
+        out.appendChild(div);
+      }
+      while (out.childElementCount > MAX_LINES) { out.removeChild(out.firstChild); }
+      if (atBottom) { out.scrollTop = out.scrollHeight; }
+    },
+    status: function (text, state) {
+      var t = document.getElementById('statusText');
+      var d = document.getElementById('statusDot');
+      if (t) { t.textContent = text; }
+      if (d) { d.className = 'dot' + (state ? ' ' + state : ''); }
+    }
+  };
+})();
+</script>
+
+<!-- The generated Emscripten loader (module + post-JS glue) -->
+<script type="text/javascript" src="occt-webgl-sample.js" charset="utf-8"></script>
+
+<script>
+// ---------------------------------------------------------------------------
+// Page logic: canvas sizing, file loading, toolbar actions.
+// All viewer calls are forwarded to window.OccViewer, published by the
+// post-JS file once the WASM runtime is ready.
+// ---------------------------------------------------------------------------
+(function () {
+  var canvas = document.getElementById('occViewerCanvas');
+  var viewArea = document.getElementById('viewArea');
+  var overlay = document.getElementById('overlay');
+  var overlayMsg = document.getElementById('overlayMsg');
+  var fileInput = document.getElementById('fileInput');
+  var dropzone = document.getElementById('dropzone');
+
+  // Viewer is published by occt-webgl-viewer.js after the module is instantiated.
+  var viewerReady = (window.occViewerReady || Promise.reject(new Error('loader script missing')));
+
+  // -------------------------------------------------------------------------
+  // Canvas sizing.
+  // The canvas *backing store* (canvas.width/height) must be set explicitly to
+  // CSS size x devicePixelRatio: OCCT renders into that buffer and the browser
+  // stretches it to the CSS box. If it is left at the default 300x150 the image
+  // is visibly upscaled / blurry.
+  // After each layout change a 'resize' event is dispatched so that
+  // Wasm_Window::DoResize() + V3d_View::MustBeResized() recompute the viewport.
+  // -------------------------------------------------------------------------
+  var lastW = 0, lastH = 0, lastDpr = 0;
+
+  function updateCanvasSize() {
+    var rect = viewArea.getBoundingClientRect();
+    var dpr = window.devicePixelRatio || 1;
+    var w = Math.max(1, Math.floor(rect.width));
+    var h = Math.max(1, Math.floor(rect.height));
+    if (w === lastW && h === lastH && dpr === lastDpr) { return; }
+    lastW = w; lastH = h; lastDpr = dpr;
+
+    canvas.style.width  = w + 'px';
+    canvas.style.height = h + 'px';
+    canvas.width  = Math.round(w * dpr);
+    canvas.height = Math.round(h * dpr);
+
+    // let the OCCT window/view pick up the new size
+    window.dispatchEvent(new Event('resize'));
+  }
+
+  updateCanvasSize();
+  window.addEventListener('resize', updateCanvasSize);
+  if (typeof ResizeObserver === 'function') {
+    new ResizeObserver(updateCanvasSize).observe(viewArea);
+  }
+
+  // Keyboard focus: viewer listens on the canvas element.
+  canvas.addEventListener('mousedown', function () { canvas.focus(); });
+  canvas.focus();
+
+  viewerReady.then(function (viewer) {
+    window.OccViewer = viewer;
+    overlay.classList.add('hidden');
+    window.OccConsole.status('就绪', 'ok');
+    window.OccConsole.log('OCCT WebGL viewer 初始化完成。', 'ok');
+    window.OccConsole.log('双击画布或按 F 键可适配视图。');
+  }).catch(function (err) {
+    var sp = overlay.querySelector('.spinner');
+    if (sp) { sp.style.display = 'none'; }
+    overlayMsg.className = 'err';
+    overlayMsg.textContent = '模块加载失败：' + (err && err.message ? err.message : err) +
+      '\n请确认通过 HTTP 服务访问页面（不能直接双击打开 index.html），并检查控制台错误。';
+    window.OccConsole.status('加载失败', 'err');
+    window.OccConsole.log(String(err), 'err');
+  });
+
+  // ---- toolbar -----------------------------------------------------------
+  function callViewer(fn) {
+    var args = Array.prototype.slice.call(arguments, 1);
+    if (!window.OccViewer) { return; }
+    try { window.OccViewer[fn].apply(window.OccViewer, args); }
+    catch (e) { window.OccConsole.log(fn + ' 失败: ' + e, 'err'); }
+  }
+
+  // Rebuild the ground and fit the ENTIRE scene so a loaded model is always
+  // framed correctly. fitAllObjects(false) is a plain V3d_View::FitAll over
+  // all displayed objects; FitAllAuto(true) would fit to a selection instead
+  // and can leave the model looking as if it disappeared.
+  function autoFitScene() {
+    window.dispatchEvent(new Event('resize'));
+    callViewer('displayGround', true);
+    callViewer('fitAllObjects', false);
+    // The presentation / canvas layout may settle a frame later - refit then.
+    setTimeout(function () {
+      window.dispatchEvent(new Event('resize'));
+      callViewer('displayGround', true);
+      callViewer('fitAllObjects', false);
+    }, 180);
+    setTimeout(function () {
+      callViewer('fitAllObjects', false);
+    }, 500);
+  }
+
+  document.getElementById('btnFit').onclick = function () {
+    callViewer('fitAllObjects', false);
+    canvas.focus();
+  };
+  document.getElementById('btnClear').onclick = function () {
+    callViewer('removeAllObjects');
+    callViewer('displayGround', false);
+    document.getElementById('btnGround').setAttribute('aria-pressed', 'false');
+    canvas.focus();
+  };
+  document.getElementById('btnGround').onclick = function () {
+    var on = this.getAttribute('aria-pressed') === 'true';
+    this.setAttribute('aria-pressed', String(!on));
+    callViewer('displayGround', !on);
+    canvas.focus();
+  };
+  document.getElementById('btnWire').onclick = function () {
+    var on = this.getAttribute('aria-pressed') === 'true';
+    this.setAttribute('aria-pressed', String(!on));
+    callViewer('setWireframe', !on);
+    canvas.focus();
+  };
+  document.getElementById('btnConsole').onclick = function () {
+    var footer = document.getElementById('console');
+    var collapsed = footer.classList.toggle('collapsed');
+    this.setAttribute('aria-pressed', String(!collapsed));
+    // layout changed -> let OCCT resize its WebGL viewport
+    window.dispatchEvent(new Event('resize'));
+    canvas.focus();
+  };
+
+  // ---- file loading ------------------------------------------------------
+  function loadFile(file) {
+    if (!file) { return; }
+    if (!/\.(brep|brp|step|stp|iges|igs|stl|obj|gltf|glb)$/i.test(file.name)) {
+      window.OccConsole.log('不支持的格式: ' + file.name + '（支持 BREP / STEP / IGES / STL / OBJ / glTF）', 'err');
+      return;
+    }
+    if (!window.OccViewer) {
+      window.OccConsole.log('模块尚未就绪，请稍后重试', 'warn');
+      return;
+    }
+    window.OccConsole.status('正在加载 ' + file.name, 'busy');
+    var reader = new FileReader();
+    reader.onload = function () {
+      try {
+        var bytes = new Uint8Array(reader.result);
+        // Use the helper: it allocates and then writes through a *fresh*
+        // Module.HEAPU8 view (the old view detaches after WASM memory growth).
+        var ptr = window.OccViewer.writeBytes(bytes);
+        // ownership of the buffer is transferred to C++ (theToFree = true)
+        var ok = window.OccViewer.openFromMemory(file.name, ptr, bytes.length, true);
+        if (ok) {
+          // Auto-fit the whole scene (not just a selection) so the freshly
+          // loaded model never appears to have vanished. Rebuild the ground
+          // first, then fit both in one go; run it twice to cover late layout
+          // / presentation updates.
+          autoFitScene();
+          document.getElementById('btnGround').setAttribute('aria-pressed', 'true');
+          window.OccConsole.status(file.name, 'ok');
+        } else {
+          window.OccConsole.status('加载失败', 'err');
+        }
+      } catch (e) {
+        window.OccConsole.log('加载异常: ' + e, 'err');
+        window.OccConsole.status('加载失败', 'err');
+      }
+      canvas.focus();
+    };
+    reader.onerror = function () {
+      window.OccConsole.log('读取文件失败: ' + file.name, 'err');
+    };
+    reader.readAsArrayBuffer(file);
+  }
+
+  fileInput.onchange = function () {
+    if (fileInput.files.length > 0) { loadFile(fileInput.files[0]); }
+    fileInput.value = '';
+  };
+
+  // Built-in samples let you exercise every supported importer in one click.
+  document.getElementById('sampleSelect').onchange = function (e) {
+    var aValue = e.target.value;
+    if (!aValue) { return; }
+    var aParts = aValue.split('|');
+    var aLabel = aParts[0], aUrl = aParts[1];
+    var aFileName = aLabel + aUrl.substring (aUrl.lastIndexOf ('.'));
+    if (!window.OccViewer) {
+      window.OccConsole.log('模块尚未就绪，请稍后重试', 'warn');
+      return;
+    }
+    window.OccConsole.status('正在加载 ' + aLabel, 'busy');
+    fetch (aUrl).then (function (aResp) {
+      if (!aResp.ok) { throw new Error ('HTTP ' + aResp.status); }
+      return aResp.arrayBuffer();
+    }).then (function (aBuf) {
+      var aBytes = new Uint8Array (aBuf);
+      var aPtr = window.OccViewer.writeBytes (aBytes);
+      var isOk = window.OccViewer.openFromMemory (aFileName, aPtr, aBytes.length, true);
+      if (isOk) {
+        autoFitScene();
+        window.OccConsole.status (aLabel, 'ok');
+      } else {
+        window.OccConsole.status ('加载失败', 'err');
+      }
+      e.target.value = '';
+    }).catch (function (anErr) {
+      window.OccConsole.log ('示例加载失败: ' + anErr, 'err');
+      window.OccConsole.status ('加载失败', 'err');
+      e.target.value = '';
+    });
+  };
+
+  // drag & drop
+  ['dragenter', 'dragover'].forEach(function (ev) {
+    viewArea.addEventListener(ev, function (e) {
+      e.preventDefault();
+      dropzone.classList.add('active');
+    });
+  });
+  ['dragleave', 'drop'].forEach(function (ev) {
+    viewArea.addEventListener(ev, function (e) {
+      e.preventDefault();
+      if (ev === 'dragleave' && e.target !== viewArea) { return; }
+      dropzone.classList.remove('active');
+    });
+  });
+  viewArea.addEventListener('drop', function (e) {
+    if (e.dataTransfer.files.length > 0) { loadFile(e.dataTransfer.files[0]); }
+  });
+
+  window.addEventListener('error', function (e) {
+    window.OccConsole.log('JS error: ' + (e.message || e), 'err');
+  });
+
+  window.OccApp = {
+    loadFile: loadFile,
+    canvas: canvas
+  };
+})();
+</script>
+</body>
+</html>
